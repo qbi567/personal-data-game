@@ -28,6 +28,14 @@ h2{font-size:1.45rem;margin:8px 0}
 .choice input{margin-top:5px;accent-color:#7658a8;transform:scale(1.15)}
 .choice.correct{border-color:#72b899;background:#f0fff7}
 .choice.wrong{border-color:#e59a9a;background:#fff4f4}
+.choice.missed{border-color:#e5b85c;background:#fffaf0}
+.choice .mark{display:inline-block;font-weight:800;margin-right:6px}
+.choice small{display:block;margin-top:5px;color:#625a6d;line-height:1.55}
+.review{margin-top:14px;padding:14px;border:1px solid #e5dcec;border-radius:14px;background:#fff}
+.review h3{margin:0 0 8px;color:#62458e}
+.review-item{padding:10px 0;border-top:1px dashed #e4dce9}
+.review-item:first-of-type{border-top:0}
+.review-item p{margin:4px 0}
 button{border:0;border-radius:13px;padding:12px 18px;font:inherit;font-weight:700;cursor:pointer;background:#7658a8;color:white}
 button:disabled{opacity:.45;cursor:not-allowed}
 .secondary{background:#eee8f5;color:#58476f}
@@ -81,7 +89,7 @@ footer{text-align:center;color:#7b7286;font-size:.85rem;margin-top:20px}
 </div>
 <script>
 // 請將下方網址換成部署完成的 Google Apps Script 網頁應用程式網址。
-const GAS_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbxQmcajWrfo5iAckCC-dBD0JR97LAX_40mb7ghCJq31PGG3LNy1rcpKnGzaWLg86kX3/exec";
+const GAS_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbwBaG1S5N5xHKhD2M-gV81d5x5QGxmY3Gp5p6Htm7FA_B4iygaOoiswRhSJcmFDg7yX/exec";
 
 const levels = [
 {time:"07:20",title:"早安！出門上學囉 ☀️",image:"level1_morning_school.png",
@@ -166,11 +174,20 @@ function render(){
  <div class="story">${q.story}</div>
  <strong>${q.question}</strong>
  <p class="hint">小提醒：答案可能不只一個，請仔細觀察情境。</p>
- <div class="choices">${q.options.map(([id,label,why])=>`
- <label class="choice" data-id="${id}">
- <input type="checkbox" value="${id}" ${selected.has(id)?"checked":""} ${answered?"disabled":""}>
- <span><b>${label}</b>${answered?`<br><small>${why}</small>`:""}</span>
- </label>`).join("")}</div>
+ <div class="choices">${q.options.map(([id,label,why])=>{
+   const isCorrect=q.correct.includes(id), isChosen=selected.has(id);
+   let mark="", stateClass="";
+   if(answered){
+     if(isCorrect && isChosen){mark="✓ 答對：有選到正確線索";stateClass="correct";}
+     else if(!isCorrect && isChosen){mark="✗ 誤選：這不是本題要找的個資風險";stateClass="wrong";}
+     else if(isCorrect && !isChosen){mark="！漏選：這是應該選出的風險";stateClass="missed";}
+     else {mark="✓ 判斷正確：這個選項不是本題主要風險";}
+   }
+   return `<label class="choice ${stateClass}" data-id="${id}">
+   <input type="checkbox" value="${id}" ${isChosen?"checked":""} ${answered?"disabled":""}>
+   <span><b>${label}</b>${answered?`<br><span class="mark">${mark}</span><small>${why}</small>`:""}</span>
+   </label>`;
+ }).join("")}</div>
  <div id="feedback"></div>
  <div class="actions">
  ${answered?`<button id="next">${current===4?"查看闖關結果":"前往下一關 →"}</button>`:`<button id="submit" ${selected.size===0?"disabled":""}>送出答案</button>`}
@@ -202,20 +219,32 @@ function checkAnswer(){
  answersByLevel[current]=chosen;
  answered=true;render();
  document.getElementById("feedback").innerHTML=`
- <div class="feedback"><strong>${exact?"🎉 完全答對！":"🔎 一起看看正確線索！"}</strong>
+ <div class="feedback"><strong>${exact?"🎉 本關完全答對！":"🔎 本關答案解析"}</strong>
+ <p>${exact?"你選出的項目完整且正確。":"請對照上方每個選項的標示，看看是誤選了哪些項目，或漏掉哪些風險線索。"}</p>
  <p><b>可能造成的影響：</b>${q.impact}</p>
  <p><b>個資保護小撇步：</b>${q.tip}</p></div>`;
 }
 function showResult(){
  const title=score===5?"個資防護大師！🥇":score>=3?"資安小高手！🥈":"個資見習偵探！🔍";
  const msg=score===5?"太棒了！你已經能敏銳發現生活中的個資風險。":score>=3?"你已具備基本的個資保護觀念，再多練習就更棒了！":"別氣餒！重新挑戰，會更熟悉個資保護的方法。";
+ const reviewHtml=levels.map((q,i)=>{
+   const chosen=new Set(answersByLevel[i]||[]);
+   const correct= q.correct.every(x=>chosen.has(x)) && chosen.size===q.correct.length;
+   const rows=q.options.map(([id,label,why])=>{
+     const isCorrect=q.correct.includes(id), isChosen=chosen.has(id);
+     const tag=isCorrect?(isChosen?"✓ 答對":"！漏選"):(isChosen?"✗ 誤選":"✓ 未選此干擾選項");
+     return `<p><b>${tag}｜${label}</b><br><small>${why}</small></p>`;
+   }).join("");
+   return `<div class="review-item"><h3>第 ${i+1} 關｜${q.title}　${correct?"🎉":"🔍"}</h3>${rows}<p><b>風險影響：</b>${q.impact}</p><p><b>保護方法：</b>${q.tip}</p></div>`;
+ }).join("");
  game.innerHTML=`<div style="text-align:center;padding:24px 8px">
  <div style="font-size:4rem">🏆</div><h2>任務完成！</h2>
  <div class="result-score">${score} / 5</div>
  <h2>${title}</h2><p>${msg}</p>
  <p class="hint">記住：分享之前停看聽，保護自己，也尊重別人的隱私。</p>
+ </div><section class="review"><h3>📘 五關完整答題解析</h3><p class="hint">逐題查看你選擇的答案、漏選或誤選的項目，以及每個選項的原因。</p>${reviewHtml}</section>
  <div id="submitStatus" class="status">正在送出作答紀錄……</div>
- <button id="again">🔄 再玩一次</button></div>`;
+ <div class="actions"><button id="again">🔄 再玩一次</button></div>`;
  document.getElementById("again").addEventListener("click",restart);
  submitRecord();
 }
