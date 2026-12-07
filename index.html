@@ -16,7 +16,7 @@ h1{margin:0;color:#62458e;font-size:clamp(1.5rem,4vw,2.25rem)}
 .panel{margin-top:18px;background:var(--paper);border:2px solid var(--line);border-radius:22px;padding:20px;box-shadow:0 6px 18px #49315c0d}
 .topline{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}
 .progress{height:10px;background:#eee8f4;border-radius:20px;overflow:hidden;margin:12px 0 18px}
-.progress>div{height:100%;width:20%;background:linear-gradient(90deg,#a58bd8,#ef9eb9);transition:width .25s}
+.progress>div{height:100%;width:0;background:linear-gradient(90deg,#a58bd8,#ef9eb9);transition:width .25s}
 .meta{color:#7255a0;font-weight:700}
 h2{font-size:1.45rem;margin:8px 0}
 .scene{width:100%;height:auto;display:block;border-radius:16px;border:1px solid #eaddec;margin:12px 0 16px;background:#fff}
@@ -34,8 +34,15 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
 .feedback{margin-top:16px;padding:15px;border-radius:14px;background:#f4efff;border:1px solid #e1d5f3}
 .feedback strong{color:#62458e}
+.login-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:18px 0}
+.field label{display:block;font-weight:700;margin-bottom:6px}
+.field input{width:100%;padding:13px;border:1px solid #d9cde5;border-radius:12px;font:inherit;background:#fff}
+.login-actions{display:flex;justify-content:center;margin-top:16px}
+.login-actions button{min-width:200px}
+.status{margin-top:14px;padding:12px;border-radius:12px;background:#f4efff;color:#58476f}
+.result-score{font-size:3rem;color:#7055a5;font-weight:800}
 footer{text-align:center;color:#7b7286;font-size:.85rem;margin-top:20px}
-@media(max-width:560px){.panel{padding:14px}.actions button{width:100%}}
+@media(max-width:560px){.panel{padding:14px}.actions button{width:100%}.login-grid{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -46,13 +53,36 @@ footer{text-align:center;color:#7b7286;font-size:.85rem;margin-top:20px}
   <span class="pill">國中生活情境</span><span class="pill">五關闖關</span><span class="pill">每關可複選</span>
 </header>
 <section class="panel">
-  <div class="topline"><strong id="progressLabel">第 1 關／共 5 關</strong><span class="meta" id="scoreLabel">目前得分：0 分</span></div>
-  <div class="progress"><div id="progressBar"></div></div>
-  <div id="game"></div>
+  <div id="login">
+    <h2>🕵️ 偵探報到</h2>
+    <p>請輸入班級及座號，準備開始五關挑戰。</p>
+    <div class="login-grid">
+      <div class="field">
+        <label for="classNo">班級（三位數）</label>
+        <input id="classNo" inputmode="numeric" maxlength="3" placeholder="例如：701" autocomplete="off">
+      </div>
+      <div class="field">
+        <label for="seatNo">座號</label>
+        <input id="seatNo" inputmode="numeric" maxlength="2" placeholder="例如：05" autocomplete="off">
+      </div>
+    </div>
+    <div class="hint">不需要輸入姓名或密碼。請確認班級及座號正確。</div>
+    <div class="login-actions"><button id="startBtn">開始五關挑戰</button></div>
+    <div id="loginStatus" class="status" hidden></div>
+  </div>
+
+  <div id="gameArea" hidden>
+    <div class="topline"><strong id="progressLabel">第 1 關／共 5 關</strong><span class="meta" id="scoreLabel">目前得分：0 分</span></div>
+    <div class="progress"><div id="progressBar"></div></div>
+    <div id="game"></div>
+  </div>
 </section>
 <footer>資訊素養學習活動｜提醒：不要在真實網路上公開自己或他人的個資。</footer>
 </div>
 <script>
+// 請將下方網址換成部署完成的 Google Apps Script 網頁應用程式網址。
+const GAS_WEB_APP_URL = "請貼上您的_Google_Apps_Script_網頁應用程式網址";
+
 const levels = [
 {time:"07:20",title:"早安！出門上學囉 ☀️",image:"level1_morning_school.png",
 story:"小晴在 Instagram 限時動態上傳自拍照，開心寫著：「早安！今天又要去學校上課啦！」照片裡還有一些小線索。",
@@ -105,17 +135,34 @@ options:[
 correct:["a","b","c"],impact:"不只自己的個資要保護，轉傳他人的個資也可能傷害朋友，造成隱私爭議。",
 tip:"分享照片前先取得當事人同意，並遮蔽姓名、生日等資訊。"}
 ];
-let current=0,score=0,answered=false,selected=new Set();
+
+let studentClass="", studentSeat="", current=0, score=0, answered=false;
+let selected=new Set(), answersByLevel=[], submitting=false;
 const game=document.getElementById("game");
+
+document.getElementById("startBtn").addEventListener("click", startGame);
+function startGame(){
+  const c=document.getElementById("classNo").value.trim();
+  const s=document.getElementById("seatNo").value.trim();
+  const status=document.getElementById("loginStatus");
+  status.hidden=false;
+  if(!/^\d{3}$/.test(c)){status.textContent="班級請輸入三位數字，例如 701。";return;}
+  if(!/^\d{1,2}$/.test(s)||Number(s)<1||Number(s)>50){status.textContent="座號請輸入 1 至 50 的數字，例如 05。";return;}
+  studentClass=c; studentSeat=String(Number(s)).padStart(2,"0");
+  current=0;score=0;answered=false;selected=new Set();answersByLevel=[];
+  document.getElementById("login").hidden=true;
+  document.getElementById("gameArea").hidden=false;
+  render();
+}
 function render(){
  const q=levels[current];
  document.getElementById("progressLabel").textContent=`第 ${current+1} 關／共 5 關`;
  document.getElementById("scoreLabel").textContent=`目前得分：${score} 分`;
  document.getElementById("progressBar").style.width=((current+1)/5*100)+"%";
  game.innerHTML=`
- <div class="meta">第 ${current+1} 關　・　${q.time}</div>
+ <div class="meta">班級 ${studentClass}　座號 ${studentSeat}　｜　第 ${current+1} 關　・　${q.time}</div>
  <h2>${q.title}</h2>
- <img class="scene" src="images/${q.image}" alt="${q.title}情境插圖">
+ <img class="scene" src="images/${q.image}" alt="${q.title}情境插圖" onerror="this.style.display='none';">
  <div class="story">${q.story}</div>
  <strong>${q.question}</strong>
  <p class="hint">小提醒：答案可能不只一個，請仔細觀察情境。</p>
@@ -149,8 +196,10 @@ function render(){
 }
 function checkAnswer(){
  const q=levels[current],right=q.correct;
- const exact=selected.size===right.length&&right.every(x=>selected.has(x));
+ const chosen=[...selected].sort();
+ const exact=chosen.length===right.length&&right.every(x=>chosen.includes(x));
  if(exact)score++;
+ answersByLevel[current]=chosen;
  answered=true;render();
  document.getElementById("feedback").innerHTML=`
  <div class="feedback"><strong>${exact?"🎉 完全答對！":"🔎 一起看看正確線索！"}</strong>
@@ -162,14 +211,44 @@ function showResult(){
  const msg=score===5?"太棒了！你已經能敏銳發現生活中的個資風險。":score>=3?"你已具備基本的個資保護觀念，再多練習就更棒了！":"別氣餒！重新挑戰，會更熟悉個資保護的方法。";
  game.innerHTML=`<div style="text-align:center;padding:24px 8px">
  <div style="font-size:4rem">🏆</div><h2>任務完成！</h2>
- <div style="font-size:3rem;color:#7055a5;font-weight:800">${score} / 5</div>
+ <div class="result-score">${score} / 5</div>
  <h2>${title}</h2><p>${msg}</p>
  <p class="hint">記住：分享之前停看聽，保護自己，也尊重別人的隱私。</p>
+ <div id="submitStatus" class="status">正在送出作答紀錄……</div>
  <button id="again">🔄 再玩一次</button></div>`;
  document.getElementById("again").addEventListener("click",restart);
+ submitRecord();
 }
-function restart(){current=0;score=0;answered=false;selected=new Set();render();}
-render();
+async function submitRecord(){
+ const status=document.getElementById("submitStatus");
+ if(submitting)return;
+ if(!GAS_WEB_APP_URL.startsWith("https://script.google.com/")){
+   status.textContent="尚未設定成績接收網址：請老師先完成 Google Apps Script 部署，再將網址填入網頁程式。";
+   return;
+ }
+ submitting=true;
+ const payload={
+   classNo:studentClass,seatNo:studentSeat,
+   answers:answersByLevel,
+   clientFinishedAt:new Date().toISOString()
+ };
+ try{
+   // 使用 text/plain + no-cors 避免跨網域預檢；瀏覽器無法讀取回應內容。
+   await fetch(GAS_WEB_APP_URL,{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(payload)});
+   status.textContent="作答資料已送出。若老師端未出現紀錄，請通知老師檢查 Apps Script 部署及執行紀錄。";
+ }catch(err){
+   status.textContent="送出時發生網路錯誤，請確認網路連線後重新挑戰並通知老師。";
+   console.error(err);
+ }finally{submitting=false;}
+}
+function restart(){
+ current=0;score=0;answered=false;selected=new Set();answersByLevel=[];
+ document.getElementById("gameArea").hidden=true;
+ document.getElementById("login").hidden=false;
+ document.getElementById("loginStatus").hidden=true;
+ document.getElementById("classNo").value=studentClass;
+ document.getElementById("seatNo").value=studentSeat;
+}
 </script>
 </body>
 </html>
