@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>個資偵探社：我的一天，洩漏了多少秘密？</title>
+<style>
+:root{--ink:#302b45;--purple:#7055a5;--pink:#fff0f5;--paper:#fffdfb;--line:#eaddec;--green:#287a58}
+*{box-sizing:border-box}
+body{margin:0;background:linear-gradient(135deg,#f6efff,#fff5f2);color:var(--ink);font-family:system-ui,-apple-system,"Noto Sans TC","Microsoft JhengHei",sans-serif;line-height:1.65}
+.wrap{max-width:900px;margin:auto;padding:22px 16px 48px}
+header{background:#fff;border:2px solid var(--line);border-radius:24px;padding:22px;text-align:center;box-shadow:0 8px 24px #49315c12}
+h1{margin:0;color:#62458e;font-size:clamp(1.5rem,4vw,2.25rem)}
+.subtitle{margin:8px 0 0;color:#6f6680}
+.pill{display:inline-block;margin:12px 4px 0;padding:4px 12px;border-radius:99px;background:#f1e9ff;color:#684b98;font-size:.88rem}
+.panel{margin-top:18px;background:var(--paper);border:2px solid var(--line);border-radius:22px;padding:20px;box-shadow:0 6px 18px #49315c0d}
+.topline{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}
+.progress{height:10px;background:#eee8f4;border-radius:20px;overflow:hidden;margin:12px 0 18px}
+.progress>div{height:100%;width:20%;background:linear-gradient(90deg,#a58bd8,#ef9eb9);transition:width .25s}
+.meta{color:#7255a0;font-weight:700}
+h2{font-size:1.45rem;margin:8px 0}
+.scene{width:100%;height:auto;display:block;border-radius:16px;border:1px solid #eaddec;margin:12px 0 16px;background:#fff}
+.story{background:#fff3f7;border-radius:14px;padding:14px;margin:10px 0 18px}
+.hint{color:#6d6578;font-size:.93rem}
+.choices{display:grid;gap:10px;margin:12px 0}
+.choice{display:flex;gap:10px;align-items:flex-start;background:white;border:1px solid #e5dce9;border-radius:13px;padding:12px;cursor:pointer}
+.choice:hover{border-color:#a78bd2}
+.choice input{margin-top:5px;accent-color:#7658a8;transform:scale(1.15)}
+.choice.correct{border-color:#72b899;background:#f0fff7}
+.choice.wrong{border-color:#e59a9a;background:#fff4f4}
+button{border:0;border-radius:13px;padding:12px 18px;font:inherit;font-weight:700;cursor:pointer;background:#7658a8;color:white}
+button:disabled{opacity:.45;cursor:not-allowed}
+.secondary{background:#eee8f5;color:#58476f}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+.feedback{margin-top:16px;padding:15px;border-radius:14px;background:#f4efff;border:1px solid #e1d5f3}
+.feedback strong{color:#62458e}
+footer{text-align:center;color:#7b7286;font-size:.85rem;margin-top:20px}
+@media(max-width:560px){.panel{padding:14px}.actions button{width:100%}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>🔍 個資偵探社：我的一天，洩漏了多少秘密？</h1>
+  <p class="subtitle">跟著小晴的一天，找出藏在照片、截圖和貼文裡的個資線索！</p>
+  <span class="pill">國中生活情境</span><span class="pill">五關闖關</span><span class="pill">每關可複選</span>
+</header>
+
+<section class="panel" id="identity">
+<h2>🧑‍🎓 偵探資料登記</h2>
+<p class="hint">請輸入班級與座號，完成五關後，作答紀錄會送到老師的 Google 試算表；不需要填寫姓名。</p>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;background:#faf6ff;padding:14px;border-radius:15px">
+<div><label>班級（例如 701）</label><input id="classNo" type="text" maxlength="10" placeholder="請輸入班級" style="width:100%;padding:12px;border:1px solid #d9cce4;border-radius:12px"></div>
+<div><label>座號（例如 05）</label><input id="seatNo" type="number" min="1" max="60" placeholder="請輸入座號" style="width:100%;padding:12px;border:1px solid #d9cce4;border-radius:12px"></div>
+</div>
+<p id="identityMsg" class="hint"></p><button id="start">開始闖關 →</button>
+</section>
+
+<section class="panel" id="quiz" hidden>
+  <div class="topline"><strong id="progressLabel">第 1 關／共 5 關</strong><span class="meta" id="scoreLabel">目前得分：0 分</span></div>
+  <div class="progress"><div id="progressBar"></div></div>
+  <div id="game"></div>
+</section>
+<footer>資訊素養學習活動｜提醒：不要在真實網路上公開自己或他人的個資。</footer>
+</div>
+<script>
+const levels = [
+{time:"07:20",title:"早安！出門上學囉 ☀️",image:"level1_morning_school.png",
+story:"小晴在 Instagram 限時動態上傳自拍照，開心寫著：「早安！今天又要去學校上課啦！」照片裡還有一些小線索。",
+question:"請找出可能造成個資外洩的項目（可複選）：",
+options:[
+["a","穿著學校制服，校徽清楚可見","制服及校徽可能讓陌生人辨識就讀學校。"],
+["b","拍到教室門口的班級牌","班級牌可能讓別人知道就讀年級與班級。"],
+["c","照片有自己的正面清晰臉部","清晰人像可能被截圖、冒用或用於假帳號。"],
+["d","今天早上吃了蛋餅","單純分享早餐通常不會直接暴露重要個資。"]],
+correct:["a","b","c"],impact:"陌生人可能推測你的學校、班級及身分，甚至利用照片建立假帳號。",
+tip:"拍照前檢查背景、制服、校徽和可辨識的環境線索。"},
+{time:"12:30",title:"午餐時間！訂外送 🧋",image:"level2_lunch_order.png",
+story:"小晴和同學一起訂飲料，為了讓外送員方便找到她，將訂單截圖傳到公開社群。",
+question:"訂單截圖中，哪些資訊不適合公開？（可複選）",
+options:[
+["a","完整姓名","姓名可能與其他公開資訊交叉比對，辨識個人身分。"],
+["b","手機號碼","可能遭到詐騙電話、垃圾簡訊或騷擾。"],
+["c","住家地址","可能讓陌生人掌握居住地，造成安全風險。"],
+["d","飲料選擇微糖少冰","飲料甜度通常不是能直接識別個人的資料。"]],
+correct:["a","b","c"],impact:"姓名、電話和地址組合在一起，可能讓陌生人精準鎖定你。",
+tip:"分享訂單截圖前，務必遮住姓名、電話、地址及訂單資訊。"},
+{time:"16:00",title:"放學了！打卡打卡 📍",image:"level3_after_school_checkin.png",
+story:"小晴放學到補習班附近的咖啡店，拍照打卡並標記地點，還寫上：「我每週一、三、五都在這裡待到晚上九點！」",
+question:"這則貼文透露了哪些可能有風險的資訊？（可複選）",
+options:[
+["a","目前所在位置","即時定位可能暴露你現在人在哪裡。"],
+["b","固定出現的時間與規律","可能讓陌生人推測你的日常行蹤。"],
+["c","補習班或常去地點","可能被用來追蹤你的生活範圍。"],
+["d","今天天空很漂亮","單純描述天氣通常不會直接造成個資外洩。"]],
+correct:["a","b","c"],impact:"陌生人可能掌握你的固定行蹤，增加跟蹤、騷擾或人身安全風險。",
+tip:"避免即時公開定位，離開地點後再分享，並避免透露固定作息。"},
+{time:"19:30",title:"線上遊戲抽獎！ 🎮",image:"level4_game_giveaway.png",
+story:"小晴看到遊戲社團舉辦免費虛寶抽獎，對方要求填寫表單，還要上傳學生證照片才能領獎。",
+question:"哪些資料不應隨意交給不明網站或社團？（可複選）",
+options:[
+["a","真實姓名","可用於辨識個人身分。"],
+["b","生日","生日可能被用來猜測密碼或回答身分驗證問題。"],
+["c","學生證照片及學校資訊","可能包含姓名、學校、學號及照片等資訊。"],
+["d","最喜歡的遊戲角色","一般喜好不一定是敏感個資，但仍應注意公開範圍。"]],
+correct:["a","b","c"],impact:"不明表單可能蒐集個資，進一步用於詐騙、冒名或帳號攻擊。",
+tip:"不隨意填寫來路不明的表單，也不要上傳學生證、證件照片。"},
+{time:"21:00",title:"好友傳來一張照片！ 💬",image:"level5_friend_photo.png",
+story:"小晴的朋友傳來一張班級聚會照片，裡面有同學的臉、姓名貼紙，還有一張寫著大家生日的卡片。朋友說：「快轉發到限時動態！」",
+question:"轉發前，哪些資訊應先取得同意或遮蔽？（可複選）",
+options:[
+["a","其他同學的清晰臉部照片","未經同意公開他人照片，可能造成隱私及肖像權問題。"],
+["b","同學的姓名與生日","姓名和生日結合可能增加身分辨識及帳號安全風險。"],
+["c","同學的個人生活資訊","可能讓他人的隱私被不必要地公開。"],
+["d","照片中的蛋糕顏色","蛋糕顏色本身通常不是個資。"]],
+correct:["a","b","c"],impact:"不只自己的個資要保護，轉傳他人的個資也可能傷害朋友，造成隱私爭議。",
+tip:"分享照片前先取得當事人同意，並遮蔽姓名、生日等資訊。"}
+];
+let current=0,score=0,answered=false,selected=new Set(),answers=[],studentClass="",studentSeat="";
+document.getElementById("start").addEventListener("click",()=>{
+ studentClass=document.getElementById("classNo").value.trim();
+ studentSeat=document.getElementById("seatNo").value.trim();
+ const msg=document.getElementById("identityMsg");
+ if(!/^[0-9A-Za-z\\u4e00-\\u9fff-]{1,10}$/.test(studentClass)){msg.textContent="請輸入正確班級，例如 701。";return;}
+ if(!/^\\d{1,2}$/.test(studentSeat)||Number(studentSeat)<1||Number(studentSeat)>60){msg.textContent="請輸入 1～60 的座號。";return;}
+ document.getElementById("identity").hidden=true;document.getElementById("quiz").hidden=false;render();
+});
+const game=document.getElementById("game");
+function render(){
+ const q=levels[current];
+ document.getElementById("progressLabel").textContent=`第 ${current+1} 關／共 5 關`;
+ document.getElementById("scoreLabel").textContent=`目前得分：${score} 分`;
+ document.getElementById("progressBar").style.width=((current+1)/5*100)+"%";
+ game.innerHTML=`
+ <div class="meta">第 ${current+1} 關　・　${q.time}</div>
+ <h2>${q.title}</h2>
+ <img class="scene" src="images/${q.image}" alt="${q.title}情境插圖">
+ <div class="story">${q.story}</div>
+ <strong>${q.question}</strong>
+ <p class="hint">小提醒：答案可能不只一個，請仔細觀察情境。</p>
+ <div class="choices">${q.options.map(([id,label,why])=>`
+ <label class="choice" data-id="${id}">
+ <input type="checkbox" value="${id}" ${selected.has(id)?"checked":""} ${answered?"disabled":""}>
+ <span><b>${label}</b>${answered?`<br><small>${why}</small>`:""}</span>
+ </label>`).join("")}</div>
+ <div id="feedback"></div>
+ <div class="actions">
+ ${answered?`<button id="next">${current===4?"查看闖關結果":"前往下一關 →"}</button>`:`<button id="submit" ${selected.size===0?"disabled":""}>送出答案</button>`}
+ <button class="secondary" id="reset">重新開始</button>
+ </div>`;
+ if(!answered){
+  game.querySelectorAll('input[type="checkbox"]').forEach(input=>input.addEventListener("change",e=>{
+   if(e.target.checked)selected.add(e.target.value);else selected.delete(e.target.value);
+   document.getElementById("submit").disabled=selected.size===0;
+  }));
+  document.getElementById("submit").addEventListener("click",checkAnswer);
+ }else{
+  document.getElementById("next").addEventListener("click",()=>{
+   if(current===4)submitAll();else{current++;selected=new Set();answered=false;render();}
+  });
+  q.options.forEach(([id])=>{
+   const el=game.querySelector(`[data-id="${id}"]`);
+   if(q.correct.includes(id))el.classList.add("correct");
+   else if(selected.has(id))el.classList.add("wrong");
+  });
+ }
+ document.getElementById("reset").addEventListener("click",restart);
+}
+function checkAnswer(){
+ const q=levels[current],right=q.correct;
+ const exact=selected.size===right.length&&right.every(x=>selected.has(x));
+ if(exact)score++;
+ answers.push({question:current+1,selected:[...selected].sort().join(","),correct:exact});
+ answered=true;render();
+ document.getElementById("feedback").innerHTML=`
+ <div class="feedback"><strong>${exact?"🎉 完全答對！":"🔎 一起看看正確線索！"}</strong>
+ <p><b>可能造成的影響：</b>${q.impact}</p>
+ <p><b>個資保護小撇步：</b>${q.tip}</p></div>`;
+}
+
+function submitAll(){
+ game.innerHTML=`<div style="text-align:center;padding:24px"><h2>📨 正在送出作答紀錄…</h2><p>請稍候，勿關閉網頁。</p></div>`;
+ const payload={className:studentClass,seatNumber:studentSeat,score:score,total:5,answers:answers};
+ google.script.run.withSuccessHandler(res=>{
+  game.innerHTML=`<div style="text-align:center;padding:24px"><div style="font-size:3.5rem">${res&&res.success?"🏆":"⚠️"}</div><h2>${res&&res.success?"作答紀錄已成功送出！":"紀錄送出未完成"}</h2><div style="font-size:3rem;color:#7055a5;font-weight:800">${score} / 5</div><p>${res&&res.success?"老師已收到你的班級、座號及五關作答結果。":(res&&res.message||"請通知老師檢查設定。")}</p><button id="again">重新挑戰</button></div>`;
+  document.getElementById("again").addEventListener("click",restart);
+ }).withFailureHandler(err=>{
+  game.innerHTML=`<div class="feedback"><b>送出失敗</b><p>${String(err&&err.message||err)}</p><p>請通知老師檢查網路或部署設定。</p><button id="retry">再試一次</button></div>`;
+  document.getElementById("retry").addEventListener("click",submitAll);
+ }).saveQuizResult(payload);
+}
+function restart(){current=0;score=0;answered=false;selected=new Set();answers=[];document.getElementById("quiz").hidden=false;render();}
+render();
+</script>
+</body>
+</html>
